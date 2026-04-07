@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>📱 消防水源定位系統 (單機展示版)</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+    
+    <style>
+        #map { height: 100vh; width: 100%; }
+        body, html { margin: 0; padding: 0; overflow: hidden; font-family: "Microsoft JhengHei", Arial, sans-serif; }
+        
+        /* 搜尋框優化 */
+        .leaflet-control-geocoder {
+            min-width: 280px !important;
+            margin-top: 15px !important;
+            border: 2px solid #d32f2f !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
+            background-color: white;
+        }
+        .leaflet-control-geocoder-form input {
+            font-size: 18px !important;
+            height: 40px;
+            padding-left: 10px !important;
+        }
+
+        /* 跳回目前位置按鈕 */
+        .locate-btn {
+            background-color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 2px solid #d32f2f;
+            margin-bottom: 25px !important;
+            margin-right: 15px !important;
+        }
+        .locate-btn img {
+            width: 28px;
+            height: 28px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+    <script>
+        // ============== 1. 內建測試圖資 (避免讀取檔案失敗) ==============
+        // 我先在台中市區放了 5 個假的消防栓讓您測試效果
+        const hydrantData = [
+            { lat: 24.1510, lng: 120.6810, name: "測試用：中正路消防栓 (大管徑)" },
+            { lat: 24.1490, lng: 120.6790, name: "測試用：中山路消防栓 (一般)" },
+            { lat: 24.1520, lng: 120.6830, name: "測試用：自由路地下式消防栓" },
+            { lat: 24.1480, lng: 120.6850, name: "測試用：民權路消防栓" },
+            { lat: 24.1540, lng: 120.6780, name: "測試用：五權路消防栓" }
+        ];
+
+        // ============== 2. 地圖初始化 ==============
+        // 預設將畫面移到台中市區
+        const map = L.map('map', { zoomControl: false }).setView([24.1500, 120.6800], 14); 
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap 貢獻者'
+        }).addTo(map);
+
+        // ============== 3. 距離計算函式 ==============
+        function getDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; 
+            const dLat = (lat2 - lat1) * (Math.PI / 180);
+            const dLon = (lon2 - lon1) * (Math.PI / 180);
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        // ============== 4. 核心功能：標記搜尋點並找出水源 ==============
+        function findAndMarkNearestHydrants(lat, lng, sourceName) {
+            const centerLatLng = [lat, lng];
+            
+            map.eachLayer(layer => {
+                if (layer instanceof L.Marker) map.removeLayer(layer);
+            });
+            
+            L.marker(centerLatLng).addTo(map).bindPopup(`<b>📍 ${sourceName}</b>`).openPopup();
+            
+            // 平滑移動動畫
+            map.flyTo(centerLatLng, 16, { animate: true, duration: 1.5 });
+            
+            const nearestHydrants = hydrantData
+                .map(h => ({ ...h, distance: getDistance(lat, lng, h.lat, h.lng) }))
+                .sort((a, b) => a.distance - b.distance)
+                .slice(0, 5);
+
+            const fireHydrantIcon = L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            });
+
+            nearestHydrants.forEach((h, i) => {
+                const distM = (h.distance * 1000).toFixed(0);
+                const googleMapsUrl = `http://googleusercontent.com/maps.google.com/?q=${h.lat},${h.lng}&travelmode=driving`;
+                
+                L.marker([h.lat, h.lng], { icon: fireHydrantIcon }).addTo(map)
+                    .bindPopup(`
+                        <div style="width:180px;">
+                            <b style="color:#d32f2f; font-size:16px;">第 ${i + 1} 近水源</b><br>
+                            名稱：${h.name}<br>
+                            距離：<b>${distM} 公尺</b><br>
+                            <a href="${googleMapsUrl}" target="_blank" 
+                               style="display: block; margin-top: 12px; padding: 10px; background-color: #4285F4; color: white; text-align: center; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                               🚗 導航至此處
+                            </a>
+                        </div>
+                    `);
+            });
+        }
+
+        // ============== 5. 地址搜尋功能 (鎖定台灣) ==============
+        L.Control.geocoder({
+            geocoder: L.Control.Geocoder.nominatim({
+                geocodingQueryParams: {
+                    countrycodes: 'tw',
+                    'accept-language': 'zh-TW'
+                }
+            }),
+            defaultMarkGeocode: false,
+            placeholder: "輸入測試地址(如:台中火車站)",
+            errorMessage: "找不到該位置"
+        })
+        .on('markgeocode', function(e) {
+            const center = e.geocode.center;
+            const cleanName = e.geocode.name.split(',')[0];
+            findAndMarkNearestHydrants(center.lat, center.lng, cleanName);
+        })
+        .addTo(map);
+
+        // ============== 6. 「跳回目前位置」按鈕 ==============
+        const LocateControl = L.Control.extend({
+            options: { position: 'bottomright' },
+            onAdd: function (map) {
+                const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control locate-btn');
+                container.innerHTML = '<img src="https://cdn-icons-png.flaticon.com/512/854/854878.png" alt="定位">';
+                container.title = "定位";
+                container.onclick = function(e) {
+                    e.stopPropagation();
+                    requestLocation();
+                };
+                return container;
+            }
+        });
+        map.addControl(new LocateControl());
+
+        function requestLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => findAndMarkNearestHydrants(pos.coords.latitude, pos.coords.longitude, "目前位置"),
+                    // 若被瀏覽器擋下，就改用預設的台中座標展示
+                    () => {
+                        alert("因為您是在電腦單機開啟，GPS被阻擋。將為您展示台中市區的預設定位點。");
+                        findAndMarkNearestHydrants(24.1500, 120.6800, "預設模擬位置");
+                    },
+                    { enableHighAccuracy: true, timeout: 5000 }
+                );
+            }
+        }
+
+        // 啟動系統
+        setTimeout(requestLocation, 500); 
+
+    </script>
+</body>
+</html>
