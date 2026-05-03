@@ -1,188 +1,661 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>📱 消防水源定位系統 (單機展示版)</title>
-    
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
-    
-    <style>
-        #map { height: 100vh; width: 100%; }
-        body, html { margin: 0; padding: 0; overflow: hidden; font-family: "Microsoft JhengHei", Arial, sans-serif; }
-        
-        /* 搜尋框優化 */
-        .leaflet-control-geocoder {
-            min-width: 280px !important;
-            margin-top: 15px !important;
-            border: 2px solid #d32f2f !important;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
-            background-color: white;
-        }
-        .leaflet-control-geocoder-form input {
-            font-size: 18px !important;
-            height: 40px;
-            padding-left: 10px !important;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0D0D0D">
+<title>🧯 消防栓定位</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#C0392B;--red2:#E74C3C;--orange:#E67E22;--yellow:#F1C40F;
+  --green:#27AE60;--green2:#2ECC71;
+  --bg:#0D0D0D;--bg2:#161616;--bg3:#1E1E1E;--card:#1A1A1A;
+  --border:rgba(192,57,43,.25);--text:#F0F0F0;--muted:#777;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--text);font-family:'Noto Sans TC',sans-serif;overflow-x:hidden;min-height:100vh}
 
-        /* 跳回目前位置按鈕 */
-        .locate-btn {
-            background-color: white;
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            cursor: pointer;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-            border: 2px solid #d32f2f;
-            margin-bottom: 25px !important;
-            margin-right: 15px !important;
-        }
-        .locate-btn img {
-            width: 28px;
-            height: 28px;
-        }
-    </style>
+header{
+  background:linear-gradient(to bottom,#1c0505,#0D0D0D);
+  border-bottom:2px solid var(--red);
+  padding-top:max(env(safe-area-inset-top,0px),13px);
+  padding-bottom:11px;padding-left:16px;padding-right:16px;
+  display:flex;align-items:center;gap:12px;
+  position:sticky;top:0;z-index:1000;
+  box-shadow:0 2px 20px rgba(192,57,43,.2);
+}
+.logo{font-size:1.7rem;animation:flicker 4s ease-in-out infinite}
+@keyframes flicker{0%,96%,100%{opacity:1}97%{opacity:.6}98%{opacity:1}99%{opacity:.7}}
+.hdr-title{font-family:'Oswald',sans-serif;font-size:1.1rem;letter-spacing:2px;color:var(--red2)}
+.hdr-sub{font-size:.6rem;color:var(--muted);letter-spacing:.5px;margin-top:1px}
+.badge{margin-left:auto;padding:3px 9px;border-radius:2px;font-size:.58rem;font-weight:700;letter-spacing:2px;border:1px solid;white-space:nowrap}
+.b-ready{color:var(--green2);border-color:var(--green2);background:rgba(46,204,113,.07)}
+.b-load{color:var(--yellow);border-color:var(--yellow);background:rgba(241,196,15,.07);animation:blink .9s step-end infinite}
+.b-err{color:var(--red2);border-color:var(--red2);background:rgba(231,76,60,.08)}
+@keyframes blink{50%{opacity:.15}}
+
+.info-bar{
+  background:rgba(46,204,113,.06);border-bottom:1px solid rgba(46,204,113,.12);
+  padding:5px 16px;font-size:.63rem;color:var(--green2);
+  display:flex;align-items:center;gap:7px;
+}
+.info-dot{width:5px;height:5px;border-radius:50%;background:var(--green2);flex-shrink:0}
+
+main{padding:12px;padding-bottom:60px}
+
+/* ── GPS button ── */
+.btn-gps{
+  width:100%;padding:16px 12px;
+  background:linear-gradient(135deg,#6e0e0e,var(--red));
+  color:#fff;border:none;border-radius:10px;
+  font-family:'Oswald',sans-serif;font-size:1.05rem;letter-spacing:2px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;
+  min-height:56px;-webkit-appearance:none;
+}
+.btn-gps:active{opacity:.75}
+.btn-gps:disabled{opacity:.4;cursor:not-allowed}
+
+/* ── Address card ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:13px;margin-top:11px}
+.clabel{font-size:.63rem;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+
+.search-wrap{display:flex;gap:7px}
+.ai{
+  flex:1;padding:12px;
+  background:var(--bg3);border:1px solid #2a2a2a;border-radius:7px;
+  color:var(--text);font-family:'Noto Sans TC',sans-serif;font-size:.9rem;
+  outline:none;-webkit-appearance:none;
+}
+.ai::placeholder{color:#505050}
+.ai:focus{border-color:var(--red)}
+.btn-s{
+  padding:12px 14px;background:var(--red);color:#fff;
+  border:none;border-radius:7px;font-size:1.1rem;cursor:pointer;
+  min-width:46px;-webkit-appearance:none;flex-shrink:0;
+}
+.btn-s:active{opacity:.7}
+
+/* geocode method indicator */
+.geo-method{
+  display:none;margin-top:7px;padding:5px 9px;border-radius:5px;
+  font-size:.63rem;line-height:1.5;
+}
+.geo-method.tgos{background:rgba(39,174,96,.08);border:1px solid rgba(39,174,96,.2);color:var(--green2)}
+.geo-method.nom{background:rgba(52,152,219,.08);border:1px solid rgba(52,152,219,.2);color:#5dade2}
+.geo-method.local{background:rgba(241,196,15,.08);border:1px solid rgba(241,196,15,.2);color:var(--yellow)}
+
+/* suggestions */
+.suggestions{
+  background:var(--bg2);border:1px solid #2a2a2a;border-radius:7px;
+  margin-top:4px;overflow:hidden;display:none;max-height:220px;overflow-y:auto;
+}
+.sug-item{
+  padding:10px 13px;font-size:.82rem;border-bottom:1px solid #1e1e1e;
+  cursor:pointer;color:var(--text);
+}
+.sug-item:last-child{border-bottom:none}
+.sug-item:active{background:rgba(192,57,43,.15)}
+.sug-hl{color:var(--red2);font-weight:500}
+
+.err{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.28);border-radius:6px;padding:9px 12px;font-size:.75rem;color:#E08080;margin-top:9px;display:none;line-height:1.5}
+
+/* ── Map ── */
+.map-section{margin-top:11px;display:none}
+.map-label{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:.65rem;color:var(--muted);margin-bottom:5px;
+}
+.map-label span{display:flex;align-items:center;gap:5px}
+.map-legend{display:flex;gap:10px;font-size:.6rem;color:var(--muted)}
+.leg-item{display:flex;align-items:center;gap:3px}
+.leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+#map{
+  height:240px;border-radius:9px;overflow:hidden;
+  border:1px solid var(--border);position:relative;z-index:1;
+}
+
+/* ── Loc bar ── */
+.locbar{background:rgba(39,174,96,.06);border:1px solid rgba(39,174,96,.18);border-radius:6px;padding:7px 12px;font-size:.67rem;color:var(--green2);display:none;align-items:center;gap:7px;margin-top:10px}
+.locbar.show{display:flex}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--green2);flex-shrink:0;animation:pg 1.5s ease-in-out infinite}
+@keyframes pg{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* ── Results ── */
+.rsec{margin-top:14px;display:none}
+.rhdr{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.rtitle{font-family:'Oswald',sans-serif;font-size:.8rem;letter-spacing:2px;text-transform:uppercase}
+.rcnt{background:var(--red);color:#fff;font-size:.6rem;font-weight:700;padding:2px 7px;border-radius:2px;letter-spacing:1px}
+.rline{flex:1;height:1px;background:var(--border)}
+
+/* ── Hydrant cards ── */
+.hlist{display:flex;flex-direction:column;gap:6px}
+.hi{
+  background:var(--card);border:1px solid var(--border);border-radius:8px;
+  display:flex;align-items:center;gap:10px;padding:11px 12px;
+  text-decoration:none;color:var(--text);position:relative;
+  -webkit-user-select:none;user-select:none;
+}
+.hi:active{background:#1e1010;border-color:var(--red)}
+.rk{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-size:.88rem;font-weight:700}
+.r1{background:var(--red);color:#fff}
+.r2{border:1.5px solid var(--orange);color:var(--orange)}
+.r3{border:1.5px solid var(--yellow);color:var(--yellow)}
+.r4{border:1.5px solid #3498db;color:#5dade2}
+.r5{border:1.5px solid var(--green);color:var(--green2)}
+.rN{border:1.5px solid #2a2a2a;color:var(--muted)}
+.hico{font-size:1.25rem;flex-shrink:0}
+.hinfo{flex:1;min-width:0}
+.hname{font-size:.79rem;font-weight:500;margin-bottom:3px;line-height:1.4}
+.hmeta{font-size:.64rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px;line-height:1.5}
+.htag{background:var(--bg3);border:1px solid #2a2a2a;border-radius:3px;padding:1px 5px;white-space:nowrap}
+.htag.flow{border-color:rgba(39,174,96,.35);color:var(--green2)}
+.htag.warn{border-color:rgba(241,196,15,.35);color:var(--yellow)}
+.htag.ug{border-color:rgba(52,152,219,.3);color:#5dade2}
+.htag.ag{border-color:rgba(231,76,60,.3);color:var(--red2)}
+.dist-badge{
+  background:rgba(192,57,43,.13);border:1px solid rgba(192,57,43,.28);
+  color:var(--red2);padding:3px 7px;border-radius:3px;
+  font-size:.75rem;font-weight:700;font-family:'Oswald',sans-serif;
+  flex-shrink:0;white-space:nowrap;letter-spacing:1px;
+}
+.nav-hint{position:absolute;right:8px;bottom:4px;font-size:.57rem;color:var(--red);opacity:.4}
+
+.empty{background:var(--card);border:1px dashed var(--border);border-radius:8px;padding:24px 16px;text-align:center}
+.eico{font-size:1.8rem;margin-bottom:8px}
+.etxt{font-size:.76rem;color:var(--muted);line-height:1.7}
+
+#defState{background:var(--card);border:1px dashed var(--border);border-radius:10px;padding:26px 18px;text-align:center;margin-top:14px}
+#defState .dico{font-size:2.1rem;margin-bottom:9px}
+#defState p{font-size:.77rem;color:var(--muted);line-height:1.8}
+
+/* ── Permission sheet ── */
+.perm-ov{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:2000;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .25s}
+.perm-ov.show{opacity:1;pointer-events:all}
+.perm-sheet{
+  background:var(--bg2);border:1.5px solid var(--red);border-radius:18px 18px 0 0;
+  padding:22px 18px 52px;width:100%;
+  transform:translateY(100%);transition:transform .35s cubic-bezier(.16,1,.3,1);
+}
+.perm-ov.show .perm-sheet{transform:translateY(0)}
+.perm-h{font-family:'Oswald',sans-serif;font-size:1.1rem;letter-spacing:2px;color:var(--red2);margin-bottom:5px}
+.perm-p{font-size:.78rem;color:var(--muted);line-height:1.6;margin-bottom:16px}
+.perm-steps{display:flex;flex-direction:column;gap:7px;margin-bottom:18px}
+.ps{background:var(--bg3);border:1px solid #252525;border-radius:8px;padding:9px 13px;display:flex;align-items:flex-start;gap:10px}
+.psn{width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;margin-top:1px}
+.pst{font-size:.76rem;line-height:1.5}
+.pst b{color:var(--red2)}
+.btn-ok{width:100%;padding:14px;background:linear-gradient(135deg,var(--red),var(--red2));color:#fff;border:none;border-radius:8px;font-family:'Oswald',sans-serif;font-size:.95rem;letter-spacing:3px;cursor:pointer;-webkit-appearance:none}
+.btn-ok:active{opacity:.7}
+.btn-cancel{width:100%;padding:9px;margin-top:6px;background:none;border:none;color:var(--muted);font-size:.75rem;cursor:pointer}
+
+.footer{font-size:.6rem;color:#3a3a3a;text-align:center;margin-top:22px;padding-top:12px;border-top:1px solid #181818;line-height:1.9}
+
+/* Leaflet custom styles */
+.my-loc-icon{
+  width:20px!important;height:20px!important;
+  background:#3498db;border:3px solid #fff;border-radius:50%;
+  box-shadow:0 0 0 4px rgba(52,152,219,.3);
+}
+.hydrant-icon{
+  background:var(--red);border:2px solid #fff;border-radius:50%;
+  width:14px!important;height:14px!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);
+}
+.hydrant-icon.nearest{
+  background:#fff;border:2px solid var(--red);width:18px!important;height:18px!important;
+}
+</style>
 </head>
 <body>
 
+<div class="perm-ov" id="permOv">
+  <div class="perm-sheet">
+    <div class="perm-h">🔒 需要開啟定位權限</div>
+    <p class="perm-p">瀏覽器已封鎖位置存取，請手動開啟後重試。</p>
+    <div class="perm-steps" id="permSteps"></div>
+    <button class="btn-ok" id="btnPermOk">✓ 我已開啟，重新定位</button>
+    <button class="btn-cancel" onclick="closePerm()">關閉</button>
+  </div>
+</div>
+
+<header>
+  <div class="logo">🚒</div>
+  <div>
+    <div class="hdr-title">消防栓定位</div>
+    <div class="hdr-sub">台中市消防局 · 實地建檔 · 離線可用</div>
+  </div>
+  <div class="badge b-ready" id="badge">READY</div>
+</header>
+
+<div class="info-bar">
+  <div class="info-dot"></div>
+  <span>已內建 4,257 支消防栓 · 烏日 / 大里 / 太平 / 霧峰 · 完全離線查詢</span>
+</div>
+
+<main>
+
+  <!-- GPS -->
+  <button class="btn-gps" id="btnGPS" onclick="locateMe()">
+    <span style="font-size:1.2rem">📡</span>
+    <span id="gpsTxt">定位我的位置（找最近5支）</span>
+  </button>
+  <div class="err" id="gpsErr"></div>
+
+  <!-- Address search -->
+  <div class="card">
+    <div class="clabel"><span style="font-size:.85rem">🔍</span> 輸入地址 — 顯示200m內所有消防栓</div>
+    <div class="search-wrap">
+      <input class="ai" id="addrInput" type="text"
+        placeholder="輸入地址，例：台中市烏日區溪南路一段731號"
+        oninput="onInput(this.value)"
+        onkeydown="if(event.key==='Enter'){this.blur();doAddrSearch()}"
+        enterkeyhint="search"
+        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button class="btn-s" id="btnS" onclick="doAddrSearch()">🔍</button>
+    </div>
+    <div class="suggestions" id="sugs"></div>
+    <div class="geo-method" id="geoMethod"></div>
+    <div class="err" id="addrErr"></div>
+  </div>
+
+  <!-- Loc bar -->
+  <div class="locbar" id="locbar">
+    <div class="ldot"></div>
+    <span id="loctxt" style="word-break:break-all;line-height:1.4"></span>
+  </div>
+
+  <!-- Map -->
+  <div class="map-section" id="mapSection">
+    <div class="map-label">
+      <span>🗺️ 地圖標示</span>
+      <div class="map-legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#3498db"></div>我的位置</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#C0392B"></div>消防栓</div>
+        <div class="leg-item"><div class="leg-dot" style="background:rgba(192,57,43,.15);border:1px dashed #C0392B"></div>200m範圍</div>
+      </div>
+    </div>
     <div id="map"></div>
+  </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+  <!-- GPS Results -->
+  <div class="rsec" id="gpsRsec">
+    <div class="rhdr">
+      <span class="rtitle">🚒 最近 5 支消防栓</span>
+      <span class="rcnt" id="gpsCnt">0</span>
+      <div class="rline"></div>
+    </div>
+    <div class="hlist" id="gpsList"></div>
+  </div>
 
-    <script>
-        // ============== 1. 內建測試圖資 (避免讀取檔案失敗) ==============
-        // 我先在台中市區放了 5 個假的消防栓讓您測試效果
-        const hydrantData = [
-            { lat: 24.1510, lng: 120.6810, name: "測試用：中正路消防栓 (大管徑)" },
-            { lat: 24.1490, lng: 120.6790, name: "測試用：中山路消防栓 (一般)" },
-            { lat: 24.1520, lng: 120.6830, name: "測試用：自由路地下式消防栓" },
-            { lat: 24.1480, lng: 120.6850, name: "測試用：民權路消防栓" },
-            { lat: 24.1540, lng: 120.6780, name: "測試用：五權路消防栓" }
-        ];
+  <!-- Address Results -->
+  <div class="rsec" id="addrRsec">
+    <div class="rhdr">
+      <span class="rtitle">📍 200m 內消防栓</span>
+      <span class="rcnt" id="addrCnt">0</span>
+      <div class="rline"></div>
+    </div>
+    <div class="hlist" id="addrList"></div>
+  </div>
 
-        // ============== 2. 地圖初始化 ==============
-        // 預設將畫面移到台中市區
-        const map = L.map('map', { zoomControl: false }).setView([24.1500, 120.6800], 14); 
-        L.control.zoom({ position: 'bottomright' }).addTo(map);
+  <div id="defState">
+    <div class="dico">🧯</div>
+    <p>按「定位我的位置」找最近5支<br>或輸入地址搜尋200m內消防栓<br><br>
+    <small style="font-size:.63rem;color:#444">⚠️ GPS定位需下載後用Safari/Chrome開啟</small></p>
+  </div>
 
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '© OpenStreetMap 貢獻者'
-        }).addTo(map);
+  <div class="footer">
+    台中市政府消防局實地建檔 · 4,257 支<br>
+    地址轉座標：TGOS（國土測繪） / Nominatim（OSM）/ 內建比對（三層備援）
+  </div>
+</main>
 
-        // ============== 3. 距離計算函式 ==============
-        function getDistance(lat1, lon1, lat2, lon2) {
-            const R = 6371; 
-            const dLat = (lat2 - lat1) * (Math.PI / 180);
-            const dLon = (lon2 - lon1) * (Math.PI / 180);
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                      Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ── 資料 [lat,lon,id,no,type,area,addr,valve,outlet,flow,unit,squad,low]
+const RAW = [
+  // ⚠️ 學長，請務必將您原本的 4,257 筆陣列資料完整貼回這裡，避免覆蓋遺失！
+  [24.071554,120.642689,"20621","10-001","地下","烏日區","溪埧里溪南路一段731號前（溪南國中門口）","五角開關","單口","0","烏日營運所","溪湳分隊","0"],
+  [24.077211,120.643787,"5146","10-002","地下","烏日區","溪埧里溪南路一段477巷5號前","五角開關","單口","850","烏日營運所","溪湳分隊","0"]
+  // ... 請貼上剩餘資料 ...
+];
+const RADIUS=200;
 
-        // ============== 4. 核心功能：標記搜尋點並找出水源 ==============
-        function findAndMarkNearestHydrants(lat, lng, sourceName) {
-            const centerLatLng = [lat, lng];
-            
-            map.eachLayer(layer => {
-                if (layer instanceof L.Marker) map.removeLayer(layer);
-            });
-            
-            L.marker(centerLatLng).addTo(map).bindPopup(`<b>📍 ${sourceName}</b>`).openPopup();
-            
-            // 平滑移動動畫
-            map.flyTo(centerLatLng, 16, { animate: true, duration: 1.5 });
-            
-            const nearestHydrants = hydrantData
-                .map(h => ({ ...h, distance: getDistance(lat, lng, h.lat, h.lng) }))
-                .sort((a, b) => a.distance - b.distance)
-                .slice(0, 5);
+// ── Map state ─────────────────────────────────────────────────
+let map=null, markersLayer=null, circleLayer=null, myMarker=null;
 
-            const fireHydrantIcon = L.icon({
-                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
-                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
-                iconSize: [25, 41],
-                iconAnchor: [12, 41],
-                popupAnchor: [1, -34],
-                shadowSize: [41, 41]
-            });
+function initMap(lat,lon){
+  if(!map){
+    map=L.map('map',{zoomControl:true,attributionControl:false});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      maxZoom:19,
+    }).addTo(map);
+    L.control.attribution({prefix:false}).addTo(map);
+    map.attributionControl.addAttribution('© OSM');
+  }
+  
+  // 防破圖：確保隱藏狀態切換為顯示時能正確重繪
+  setTimeout(() => map.invalidateSize(), 50);
 
-            nearestHydrants.forEach((h, i) => {
-                const distM = (h.distance * 1000).toFixed(0);
-                const googleMapsUrl = `http://googleusercontent.com/maps.google.com/?q=${h.lat},${h.lng}&travelmode=driving`;
-                
-                L.marker([h.lat, h.lng], { icon: fireHydrantIcon }).addTo(map)
-                    .bindPopup(`
-                        <div style="width:180px;">
-                            <b style="color:#d32f2f; font-size:16px;">第 ${i + 1} 近水源</b><br>
-                            名稱：${h.name}<br>
-                            距離：<b>${distM} 公尺</b><br>
-                            <a href="${googleMapsUrl}" target="_blank" 
-                               style="display: block; margin-top: 12px; padding: 10px; background-color: #4285F4; color: white; text-align: center; text-decoration: none; border-radius: 5px; font-weight: bold;">
-                               🚗 導航至此處
-                            </a>
-                        </div>
-                    `);
-            });
-        }
+  markersLayer && markersLayer.clearLayers();
+  circleLayer && map.removeLayer(circleLayer);
+  myMarker && map.removeLayer(myMarker);
 
-        // ============== 5. 地址搜尋功能 (鎖定台灣) ==============
-        L.Control.geocoder({
-            geocoder: L.Control.Geocoder.nominatim({
-                geocodingQueryParams: {
-                    countrycodes: 'tw',
-                    'accept-language': 'zh-TW'
-                }
-            }),
-            defaultMarkGeocode: false,
-            placeholder: "輸入測試地址(如:台中火車站)",
-            errorMessage: "找不到該位置"
-        })
-        .on('markgeocode', function(e) {
-            const center = e.geocode.center;
-            const cleanName = e.geocode.name.split(',')[0];
-            findAndMarkNearestHydrants(center.lat, center.lng, cleanName);
-        })
-        .addTo(map);
+  markersLayer=L.layerGroup().addTo(map);
+  circleLayer=L.circle([lat,lon],{
+    radius:RADIUS,color:'#C0392B',weight:1.5,
+    fillColor:'rgba(192,57,43)',fillOpacity:0.06,dashArray:'5,4'
+  }).addTo(map);
 
-        // ============== 6. 「跳回目前位置」按鈕 ==============
-        const LocateControl = L.Control.extend({
-            options: { position: 'bottomright' },
-            onAdd: function (map) {
-                const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control locate-btn');
-                container.innerHTML = '<img src="https://cdn-icons-png.flaticon.com/512/854/854878.png" alt="定位">';
-                container.title = "定位";
-                container.onclick = function(e) {
-                    e.stopPropagation();
-                    requestLocation();
-                };
-                return container;
-            }
-        });
-        map.addControl(new LocateControl());
+  myMarker=L.marker([lat,lon],{
+    icon:L.divIcon({className:'my-loc-icon',iconSize:[20,20],iconAnchor:[10,10]})
+  }).addTo(map).bindPopup('📍 定位點');
+}
 
-        function requestLocation() {
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => findAndMarkNearestHydrants(pos.coords.latitude, pos.coords.longitude, "目前位置"),
-                    // 若被瀏覽器擋下，就改用預設的台中座標展示
-                    () => {
-                        alert("因為您是在電腦單機開啟，GPS被阻擋。將為您展示台中市區的預設定位點。");
-                        findAndMarkNearestHydrants(24.1500, 120.6800, "預設模擬位置");
-                    },
-                    { enableHighAccuracy: true, timeout: 5000 }
-                );
-            }
-        }
+function addHydrantMarkers(items, cLat, cLon){
+  if(!map||!markersLayer) return;
+  items.forEach((h,i)=>{
+    const isTop=i<3;
+    const icon=L.divIcon({
+      className: isTop?'hydrant-icon nearest':'hydrant-icon',
+      iconSize:isTop?[18,18]:[14,14],
+      iconAnchor:isTop?[9,9]:[7,7]
+    });
+    const popup=`<b>🧯 #${i+1}</b><br>${h.addr||h.id}<br>`+
+      (h.type?`種類：${h.type}<br>`:'')+
+      (h.flow&&h.flow!='0'?`💧 ${h.flow} L/min<br>`:'')+
+      `距離：${fmtD(h.dist)}<br>`+
+      `<a href="https://www.google.com/maps/dir/?api=1&origin=${cLat},${cLon}&destination=${h.lat},${h.lon}&travelmode=driving" target="_blank" style="color:#E74C3C">🗺 Google Maps 導航</a>`;
+    L.marker([h.lat,h.lon],{icon}).addTo(markersLayer).bindPopup(popup);
+  });
+  // Fit map to show all markers + circle
+  const allLatLon=[[cLat,cLon],...items.map(h=>[h.lat,h.lon])];
+  try{map.fitBounds(L.latLngBounds(allLatLon).pad(0.3))}catch(e){map.setView([cLat,cLon],16)}
+}
 
-        // 啟動系統
-        setTimeout(requestLocation, 500); 
+// ── Utils ─────────────────────────────────────────────────────
+function hav(a,b,c,d){const R=6371000,dA=(c-a)*Math.PI/180,dB=(d-b)*Math.PI/180;const x=Math.sin(dA/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dB/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+function fmtD(m){return m<1000?Math.round(m)+'m':(m/1000).toFixed(1)+'km'}
+function showErr(id,msg){const e=document.getElementById(id);e.innerHTML='⚠️ '+msg;e.style.display='block'}
+function hideErr(id){document.getElementById(id).style.display='none'}
+function setLoc(txt){const b=document.getElementById('locbar');document.getElementById('loctxt').textContent=txt;b.classList.add('show')}
+function setBadge(c,t){const b=document.getElementById('badge');b.className='badge '+c;b.textContent=t}
+function toObj(r){return {lat:r[0],lon:r[1],id:r[2],no:r[3],type:r[4],area:r[5],addr:r[6],valve:r[7],outlet:r[8],flow:r[9],unit:r[10],squad:r[11],low:r[12]}}
 
-    </script>
+// 手機相容性：取代 AbortSignal.timeout，防止舊版 iOS 出錯
+async function fetchWithTimeout(resource, options = {}) {
+  const { timeout = 8000 } = options;
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+  const response = await fetch(resource, { ...options, signal: controller.signal });
+  clearTimeout(id);
+  return response;
+}
+
+// ── Cards ─────────────────────────────────────────────────────
+const RK=['r1','r2','r3','r4','r5','rN'];
+function mkCard(h,i,uLat,uLon){
+  const label=h.addr||('消防栓 '+h.id);
+  const navUrl=`https://www.google.com/maps/dir/?api=1&origin=${uLat},${uLon}&destination=${h.lat},${h.lon}&travelmode=driving`;
+  const tags=[];
+  if(h.type){const tc=h.type==='地下'?'ug':h.type==='地上'?'ag':'';tags.push(`<span class="htag ${tc}">${h.type}</span>`)}
+  if(h.outlet)tags.push(`<span class="htag">${h.outlet}</span>`);
+  if(h.valve)tags.push(`<span class="htag">${h.valve}</span>`);
+  if(h.flow&&h.flow!='0')tags.push(`<span class="htag flow">💧${h.flow} L/min</span>`);
+  if(h.low==='1')tags.push(`<span class="htag warn">⚠️水壓不足</span>`);
+  if(h.squad)tags.push(`<span class="htag">${h.squad}</span>`);
+  const dc=h.dist!=null?`<div class="dist-badge">${fmtD(h.dist)}</div>`:'';
+  return `<a class="hi" href="${navUrl}" target="_blank" rel="noopener">
+    <div class="rk ${RK[Math.min(i,5)]}">#${i+1}</div>
+    <div class="hico">🧯</div>
+    <div class="hinfo">
+      <div class="hname">${label}</div>
+      <div class="hmeta">${tags.join('')}</div>
+    </div>
+    ${dc}
+    <div class="nav-hint">Google Maps ↗</div>
+  </a>`;
+}
+
+function renderList(listId,secId,cntId,items,uLat,uLon){
+  document.getElementById(secId).style.display='block';
+  document.getElementById(cntId).textContent=items.length;
+  document.getElementById('defState').style.display='none';
+  if(!items.length){
+    document.getElementById(listId).innerHTML=`<div class="empty"><div class="eico">🔍</div><p class="etxt">200m內查無消防栓<br>請確認地址是否在本系統範圍內</p></div>`;
+    return;
+  }
+  document.getElementById(listId).innerHTML=items.map((h,i)=>mkCard(h,i,uLat,uLon)).join('');
+}
+
+// ── searchAround: core function ────────────────────────────────
+function searchAround(cLat,cLon,label){
+  const nearby=RAW.map(r=>{
+    const d=hav(cLat,cLon,r[0],r[1]);
+    if(d>RADIUS)return null;
+    const o=toObj(r);o.dist=d;return o;
+  }).filter(Boolean).sort((a,b)=>a.dist-b.dist);
+
+  setLoc(`${label} — 半徑200m內找到 ${nearby.length} 支消防栓`);
+  document.getElementById('mapSection').style.display='block';
+  initMap(cLat,cLon);
+  addHydrantMarkers(nearby,cLat,cLon);
+  renderList('addrList','addrRsec','addrCnt',nearby,cLat,cLon);
+  setBadge('b-ready','READY');
+  // Scroll to map
+  setTimeout(()=>document.getElementById('mapSection').scrollIntoView({behavior:'smooth',block:'start'}),100);
+}
+
+// ── GPS ──────────────────────────────────────────────────────
+function nearest(lat,lon,n){
+  return RAW.map(r=>{const o=toObj(r);o.dist=hav(lat,lon,o.lat,o.lon);return o})
+    .sort((a,b)=>a.dist-b.dist).slice(0,n);
+}
+
+function locateMe(){
+  if(!navigator.geolocation){showErr('gpsErr','您的裝置不支援 GPS 定位');return}
+  const btn=document.getElementById('btnGPS'),txt=document.getElementById('gpsTxt');
+  hideErr('gpsErr');
+  btn.disabled=true;txt.textContent='定位中，請稍候…';setBadge('b-load','LOCATING');
+  if(navigator.permissions){
+    navigator.permissions.query({name:'geolocation'}).then(ps=>{
+      if(ps.state==='denied'){handleDenied();btn.disabled=false;txt.textContent='定位我的位置（找最近5支）';return}
+      doGPS(btn,txt);
+    }).catch(()=>doGPS(btn,txt));
+  }else doGPS(btn,txt);
+}
+
+function doGPS(btn,txt){
+  navigator.geolocation.getCurrentPosition(
+    pos=>{
+      const lat=pos.coords.latitude,lon=pos.coords.longitude;
+      setLoc(`目前位置：${lat.toFixed(5)}, ${lon.toFixed(5)} (±${Math.round(pos.coords.accuracy)}m)`);
+      const items=nearest(lat,lon,5);
+      // Show map
+      document.getElementById('mapSection').style.display='block';
+      initMap(lat,lon);
+      addHydrantMarkers(items,lat,lon);
+      renderList('gpsList','gpsRsec','gpsCnt',items,lat,lon);
+      setBadge('b-ready','READY');
+      btn.disabled=false;txt.textContent='重新定位';
+      setTimeout(()=>document.getElementById('mapSection').scrollIntoView({behavior:'smooth',block:'start'}),100);
+    },
+    err=>{
+      if(err.code===1)handleDenied();
+      else if(err.code===2)showErr('gpsErr','定位訊號不佳，請移至戶外再試');
+      else showErr('gpsErr','定位逾時，請再試一次');
+      setBadge('b-err','ERROR');btn.disabled=false;txt.textContent='定位我的位置（找最近5支）';
+    },
+    {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+  );
+}
+
+// ── Geocoding: 三層備援 ───────────────────────────────────────
+function showGeoMethod(type, detail){
+  const el=document.getElementById('geoMethod');
+  const labels={tgos:'✅ TGOS 國土測繪（精確）',nom:'🌐 Nominatim/OSM',local:'📂 內建地址比對（離線）'};
+  el.className='geo-method '+type;
+  el.innerHTML=labels[type]+(detail?' · '+detail:'');
+  el.style.display='block';
+}
+
+async function geocodeTGOS(addr){
+  // 強化：若無台中市，自動加上前綴以提高命中率
+  const searchAddr = (addr.includes('台中') || addr.includes('臺中')) ? addr : `台中市${addr}`;
+  const url=`https://geocode.nlsc.gov.tw/Standard/Address/0/${encodeURIComponent(searchAddr)}/4326`;
+  const res=await fetchWithTimeout(url, {timeout: 8000});
+  if(!res.ok) throw new Error('TGOS HTTP '+res.status);
+  const xml=await res.text();
+  // 解析 XML
+  const parser=new DOMParser();
+  const doc=parser.parseFromString(xml,'text/xml');
+  const x=doc.querySelector('X, x');
+  const y=doc.querySelector('Y, y');
+  if(!x||!y) throw new Error('TGOS no result');
+  const lon=parseFloat(x.textContent);
+  const lat=parseFloat(y.textContent);
+  if(isNaN(lat)||isNaN(lon)||lat<21||lat>26||lon<119||lon>122) throw new Error('TGOS coord out of range');
+  return {lat,lon};
+}
+
+async function geocodeNominatim(addr){
+  // 強化：全球圖資須確保定位在台灣台中
+  const searchAddr = (addr.includes('台中') || addr.includes('臺中')) ? addr : `台灣台中市${addr}`;
+  const url=`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchAddr)}&countrycodes=tw&format=json&limit=1`;
+  const res=await fetchWithTimeout(url, {
+    timeout: 8000,
+    headers:{'Accept-Language':'zh-TW,zh'}
+  });
+  if(!res.ok) throw new Error('Nominatim HTTP '+res.status);
+  const d=await res.json();
+  if(!d.length) throw new Error('Nominatim no result');
+  return {lat:parseFloat(d[0].lat),lon:parseFloat(d[0].lon),display:d[0].display_name};
+}
+
+function geocodeLocal(kw){
+  let best=null,bestScore=0;
+  for(const r of RAW){
+    const addr=r[6];
+    let score=0;
+    if(addr.includes(kw)){score=100+kw.length*5}
+    else{
+      let j=0;
+      for(let i=0;i<addr.length&&j<kw.length;i++){if(addr[i]===kw[j]){score+=8;j++}}
+      if(j<kw.length)score=0;
+    }
+    if(score>bestScore){bestScore=score;best=r}
+  }
+  if(!best||bestScore===0) throw new Error('內建比對無結果');
+  return {lat:best[0],lon:best[1]};
+}
+
+async function doAddrSearch(){
+  document.getElementById('sugs').style.display='none';
+  const addr=document.getElementById('addrInput').value.trim();
+  hideErr('addrErr');
+  document.getElementById('geoMethod').style.display='none';
+  if(!addr){showErr('addrErr','請輸入地址');return}
+
+  const btnS=document.getElementById('btnS');
+  btnS.disabled=true;btnS.textContent='⏳';setBadge('b-load','GEOCODE');
+
+  let result=null;
+
+  // 第一層：TGOS
+  try{
+    result=await geocodeTGOS(addr);
+    showGeoMethod('tgos',result.lat.toFixed(5)+', '+result.lon.toFixed(5));
+  }catch(e1){
+    // 第二層：Nominatim
+    try{
+      result=await geocodeNominatim(addr);
+      showGeoMethod('nom',result.display?result.display.slice(0,25)+'…':'');
+    }catch(e2){
+      // 第三層：內建比對
+      try{
+        result=geocodeLocal(addr);
+        showGeoMethod('local','以最近消防栓位置為中心');
+      }catch(e3){
+        showErr('addrErr','找不到此地址。請嘗試輸入更完整的路名或門牌（如：溪南路一段731號）');
+        setBadge('b-err','ERROR');btnS.disabled=false;btnS.textContent='🔍';return;
+      }
+    }
+  }
+
+  searchAround(result.lat,result.lon,'「'+addr.slice(0,20)+'」');
+  btnS.disabled=false;btnS.textContent='🔍';
+}
+
+// ── Autocomplete（本地，即時）────────────────────────────────
+let sugCache=[];
+function onInput(val){
+  hideErr('addrErr');
+  const sugsEl=document.getElementById('sugs');
+  if(!val||val.length<2){sugsEl.style.display='none';sugCache=[];return}
+  const kw=val.trim();
+  const scored=[];
+  for(const r of RAW){
+    const addr=r[6];
+    if(!addr.includes(kw.slice(0,2)))continue; // 快速過濾
+    let score=0;
+    if(addr.includes(kw))score=100+kw.length*5;
+    else{let j=0;for(let i=0;i<addr.length&&j<kw.length;i++){if(addr[i]===kw[j]){score+=8;j++}}if(j<kw.length)score=0;}
+    if(score>0)scored.push({addr,lat:r[0],lon:r[1],score});
+  }
+  scored.sort((a,b)=>b.score-a.score);
+  const seen=new Set();const uniq=[];
+  for(const x of scored){
+    const key=x.addr.slice(0,14);
+    if(!seen.has(key)){seen.add(key);uniq.push(x)}
+    if(uniq.length>=6)break;
+  }
+  sugCache=uniq;
+  if(!uniq.length){sugsEl.style.display='none';return}
+  const re=new RegExp('('+kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','g');
+  sugsEl.innerHTML=uniq.map((x,i)=>
+    `<div class="sug-item" onclick="pickSug(${i})">${x.addr.replace(re,'<span class="sug-hl">$1</span>')}</div>`
+  ).join('');
+  sugsEl.style.display='block';
+}
+
+function pickSug(i){
+  const x=sugCache[i];
+  document.getElementById('addrInput').value=x.addr;
+  document.getElementById('sugs').style.display='none';
+  showGeoMethod('local','以消防栓位置為中心');
+  searchAround(x.lat,x.lon,'「'+x.addr.slice(0,20)+'」');
+}
+
+// ── 定位權限說明 ──────────────────────────────────────────────
+function handleDenied(){
+  showErr('gpsErr','位置權限已被封鎖，請依說明開啟後重試');
+  setBadge('b-err','DENIED');
+  const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  const steps=isIOS?[
+    ['開啟 iPhone「設定」','點 Settings 齒輪圖示'],
+    ['找到您的瀏覽器','如 Safari 或 Chrome'],
+    ['點「位置」','改為「使用 App 期間」'],
+    ['回本頁重新整理','再按定位'],
+  ]:[
+    ['點網址列左側🔒','或資訊圖示'],
+    ['選「網站設定/權限」','找「位置」'],
+    ['改為「允許」','重新整理頁面'],
+    ['再按定位','即可定位'],
+  ];
+  document.getElementById('permSteps').innerHTML=steps.map((s,i)=>`
+    <div class="ps"><div class="psn">${i+1}</div>
+    <div class="pst"><b>${s[0]}</b><br>${s[1]}</div></div>`).join('');
+  document.getElementById('btnPermOk').onclick=()=>{closePerm();locateMe()};
+  document.getElementById('permOv').classList.add('show');
+}
+function closePerm(){document.getElementById('permOv').classList.remove('show')}
+document.getElementById('permOv').addEventListener('click',function(e){if(e.target===this)closePerm()});
+document.addEventListener('click',e=>{if(!e.target.closest('.card'))document.getElementById('sugs').style.display='none'});
+</script>
 </body>
 </html>
